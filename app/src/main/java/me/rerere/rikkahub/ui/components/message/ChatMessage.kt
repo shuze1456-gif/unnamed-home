@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -88,6 +88,7 @@ import me.rerere.rikkahub.ui.components.richtext.buildMarkdownPreviewHtml
 import me.rerere.rikkahub.ui.components.ui.ChainOfThought
 import me.rerere.rikkahub.ui.components.ui.Favicon
 import me.rerere.rikkahub.ui.components.ui.FaviconRow
+import me.rerere.rikkahub.ui.context.LocalChatBubbleStyles
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.modifier.shimmer
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -163,24 +164,18 @@ fun ChatMessage(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         if (!message.parts.isEmptyUIMessage()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            ) {
+            if (message.role == MessageRole.USER) {
+                ChatMessageUserAvatar(
+                    message = message,
+                    avatar = settings.userAvatar,
+                    nickname = settings.userNickname,
+                )
+            } else if (message.role == MessageRole.ASSISTANT) {
                 ChatMessageAssistantAvatar(
                     message = message,
                     model = model,
                     assistant = assistant,
                     loading = loading,
-                    modifier = Modifier.weight(1f)
-                )
-                ChatMessageUserAvatar(
-                    message = message,
-                    avatar = settings.userAvatar,
-                    nickname = settings.userNickname,
-                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -418,7 +413,7 @@ private fun MessagePartsBlock(
                             if (role == MessageRole.USER) {
                                 ChatMessageBubble(
                                     role = role,
-                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = settings.displaySetting.bubbleOpacity),
+                                    legacyOpacity = settings.displaySetting.bubbleOpacity,
                                     onClick = { onUserMessageClick?.invoke() },
                                     // 用户气泡不占满整行，和助手的回复错开
                                     modifier = Modifier
@@ -435,7 +430,7 @@ private fun MessagePartsBlock(
                                     )
                                 }
                             } else {
-                                if (settings.displaySetting.showAssistantBubble) {
+                                if (role == MessageRole.ASSISTANT && settings.displaySetting.showAssistantBubble) {
                                     val content = part.text.replaceRegexes(
                                         assistant = assistant,
                                         scope = AssistantAffectScope.ASSISTANT,
@@ -455,8 +450,8 @@ private fun MessagePartsBlock(
                                             key(index) {
                                                 ChatMessageBubble(
                                                     role = role,
-                                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = settings.displaySetting.bubbleOpacity),
-                                                    modifier = Modifier.animateContentSize(),
+                                                    legacyOpacity = settings.displaySetting.bubbleOpacity,
+                                                    modifier = Modifier.padding(end = 24.dp).animateContentSize(),
                                                 ) {
                                                     MarkdownBlock(
                                                         content = paragraph,
@@ -573,7 +568,6 @@ private fun MessagePartsBlock(
     }
 }
 
-private val BubbleCorner = 24.dp
 private val BubbleTailCorner = 6.dp
 private val BubblePressedCorner = 12.dp
 
@@ -583,20 +577,31 @@ private val BubblePressedCorner = 12.dp
 @Composable
 private fun ChatMessageBubble(
     role: MessageRole,
-    color: Color,
+    legacyOpacity: Float,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressProgress by animatePressProgress(interactionSource)
-    val corner = lerp(BubbleCorner, BubblePressedCorner, pressProgress)
-    val shape = if (role == MessageRole.USER) {
-        RoundedCornerShape(topStart = corner, topEnd = BubbleTailCorner, bottomEnd = corner, bottomStart = corner)
+    val styles = LocalChatBubbleStyles.current
+    val style = if (role == MessageRole.USER) {
+        styles?.user ?: ChatBubbleStyle.userDefault
     } else {
-        RoundedCornerShape(topStart = BubbleTailCorner, topEnd = corner, bottomEnd = corner, bottomStart = corner)
+        styles?.assistant ?: ChatBubbleStyle.assistantDefault
     }
-    val contentColor = contentColorFor(color)
+    val radius = style.resolvedRadius().dp
+    val corner = lerp(radius, minOf(radius, BubblePressedCorner), pressProgress)
+    val tail = minOf(corner, BubbleTailCorner)
+    val shape = if (role == MessageRole.USER) {
+        RoundedCornerShape(topStart = corner, topEnd = tail, bottomEnd = corner, bottomStart = corner)
+    } else {
+        RoundedCornerShape(topStart = tail, topEnd = corner, bottomEnd = corner, bottomStart = corner)
+    }
+    val theme = MaterialTheme.colorScheme
+    val color = style.palette.color(theme).copy(alpha = style.resolvedOpacity(legacyOpacity))
+    val background = color.compositeOver(theme.background)
+    val contentColor = readableBubbleText(theme.onBackground, background)
     Box(
         modifier = modifier
             .clipDrawing(shape)
@@ -611,7 +616,9 @@ private fun ChatMessageBubble(
             // MarkdownBlock 自带 4dp 的水平内边距
             .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            ProvideTextStyle(LocalTextStyle.current.copy(color = contentColor)) { content() }
+        }
     }
 }
 

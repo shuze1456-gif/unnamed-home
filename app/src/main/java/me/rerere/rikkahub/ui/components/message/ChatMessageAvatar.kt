@@ -2,7 +2,9 @@ package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +42,8 @@ fun ChatMessageUserAvatar(
                 text = nickname.ifEmpty { stringResource(R.string.user_default_name) },
                 style = MaterialTheme.typography.labelLargeEmphasized,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 180.dp),
             )
             UIAvatar(
                 name = nickname,
@@ -61,58 +65,39 @@ fun ChatMessageAssistantAvatar(
 ) {
     val settings = LocalSettings.current
     val showIcon = settings.displaySetting.showModelIcon
+    if (message.role != MessageRole.ASSISTANT || (!showIcon && !settings.displaySetting.showModelName)) return
+
     val useAssistantAvatar = assistant?.useAssistantAvatar == true
-    if (message.role == MessageRole.ASSISTANT && (model != null || useAssistantAvatar)) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = modifier
-        ) {
-            if (useAssistantAvatar) {
-                if (showIcon) {
-                    UIAvatar(
-                        name = assistant.name,
-                        modifier = Modifier.size(28.dp),
-                        value = assistant.avatar,
-                        loading = loading,
-                    )
-                }
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (settings.displaySetting.showModelName) {
-                        Text(
-                            text = assistant.name.ifEmpty { stringResource(R.string.assistant_page_default_assistant) },
-                            style = MaterialTheme.typography.labelLargeEmphasized,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            } else if (model != null) {
-                if (showIcon) {
-                    AutoAIIcon(
-                        name = model.modelId,
-                        modifier = Modifier.size(28.dp),
-                        loading = loading
-                    )
-                }
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (settings.displaySetting.showModelName) {
-                        Text(
-                            text = model.displayName,
-                            style = MaterialTheme.typography.labelLargeEmphasized,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+    val fallbackName = stringResource(R.string.assistant_page_default_assistant)
+    val name = when {
+        useAssistantAvatar -> assistant?.name.orEmpty().ifBlank { fallbackName }
+        model != null -> model.displayName
+        else -> assistant?.name.orEmpty().ifBlank { fallbackName }
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        if (showIcon) {
+            if (!useAssistantAvatar && model != null) {
+                AutoAIIcon(name = model.modelId, modifier = Modifier.size(28.dp), loading = loading)
+            } else {
+                UIAvatar(
+                    name = name,
+                    modifier = Modifier.size(28.dp),
+                    value = assistant?.avatar ?: Avatar.Dummy,
+                    loading = loading,
+                )
             }
+        }
+        if (settings.displaySetting.showModelName) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
