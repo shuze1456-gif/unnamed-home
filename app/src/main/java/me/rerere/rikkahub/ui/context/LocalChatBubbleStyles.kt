@@ -25,8 +25,11 @@ internal class ChatBubbleStyles(context: Context) {
         val editor = prefs.edit()
             .putString("${role}_palette", style.palette.name)
             .putInt("${role}_radius", style.radius)
-        if (style.opacity == null) editor.remove("${role}_opacity")
-        else editor.putFloat("${role}_opacity", style.opacity)
+        if (style.opacity == null) {
+            editor.remove("${role}_opacity")
+        } else {
+            editor.putFloat("${role}_opacity", style.opacity)
+        }
         editor.apply()
     }
 

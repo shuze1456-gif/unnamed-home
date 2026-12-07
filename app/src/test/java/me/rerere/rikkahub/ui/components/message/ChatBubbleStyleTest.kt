@@ -32,16 +32,33 @@ class ChatBubbleStyleTest {
     }
 
     @Test
+    fun minimumOpacityStillShowsDistinctRolesAndAllowsWallpaperThrough() {
+        for (scheme in listOf(lightColorScheme(), darkColorScheme())) {
+            val user = ChatBubbleStyle.userDefault.copy(opacity = 0.1f, radius = 0)
+            val assistant = ChatBubbleStyle.assistantDefault.copy(opacity = 0.1f, radius = 0)
+            val userColors = user.colors(scheme, 1f)
+            val assistantColors = assistant.colors(scheme, 1f)
+            assertEquals(0, user.resolvedRadius())
+            assertEquals(0, assistant.resolvedRadius())
+            assertNotEquals(userColors.outline, assistantColors.outline)
+            assertTrue(userColors.fill.alpha < 1f)
+            assertTrue(assistantColors.fill.alpha < 1f)
+        }
+    }
+
+    @Test
     fun everyPaletteKeepsReadableTextAtEachOpacityInLightAndDarkThemes() {
         for (scheme in listOf(lightColorScheme(), darkColorScheme())) {
             for (palette in BubblePalette.entries) {
                 for (step in 1..10) {
-                    val background = palette.color(scheme).copy(alpha = step / 10f).compositeOver(scheme.background)
-                    val text = readableBubbleText(scheme.onBackground, background)
-                    val a = text.luminance()
-                    val b = background.luminance()
-                    val contrast = (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
-                    assertTrue("$palette at $step:1 opacity has $contrast contrast", contrast >= 4.5f)
+                    val colors = ChatBubbleStyle(palette, opacity = step / 10f).colors(scheme, 1f)
+                    for (wallpaper in listOf(Color.Black, scheme.background, Color.White)) {
+                        val background = colors.fill.compositeOver(wallpaper)
+                        val a = colors.text.luminance()
+                        val b = background.luminance()
+                        val contrast = (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+                        assertTrue("$palette at step $step has $contrast contrast over $wallpaper", contrast >= 4.5f)
+                    }
                 }
             }
         }

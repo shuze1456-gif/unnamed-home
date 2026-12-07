@@ -54,6 +54,19 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import me.rerere.bettertext.latex.LatexInline
+import me.rerere.bettertext.markdown.InlineDecoration
+import me.rerere.bettertext.markdown.MarkdownBlock
+import me.rerere.bettertext.markdown.MarkdownComponents
+import me.rerere.bettertext.markdown.MarkdownDocument
+import me.rerere.bettertext.markdown.MarkdownInline
+import me.rerere.bettertext.markdown.plainText
+import me.rerere.bettertext.markdown.rememberMarkdownDocument
+import me.rerere.bettertext.text.BetterInline
+import me.rerere.bettertext.text.ComposableInline
+import me.rerere.bettertext.text.DrawnInline
+import me.rerere.bettertext.text.InlineAlign
+import me.rerere.bettertext.text.InlineMetrics
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Copy01
 import me.rerere.hugeicons.stroke.Download04
@@ -63,17 +76,6 @@ import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalWorkspaceId
 import me.rerere.rikkahub.ui.modifier.onClick
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
-import me.rerere.bettertext.latex.LatexInline
-import me.rerere.bettertext.markdown.InlineDecoration
-import me.rerere.bettertext.markdown.MarkdownBlock
-import me.rerere.bettertext.markdown.MarkdownComponents
-import me.rerere.bettertext.markdown.MarkdownInline
-import me.rerere.bettertext.markdown.plainText
-import me.rerere.bettertext.text.BetterInline
-import me.rerere.bettertext.text.ComposableInline
-import me.rerere.bettertext.text.DrawnInline
-import me.rerere.bettertext.text.InlineAlign
-import me.rerere.bettertext.text.InlineMetrics
 import org.koin.compose.koinInject
 import kotlin.math.roundToInt
 import kotlin.time.Clock
@@ -87,10 +89,12 @@ private fun MarkdownPreview() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 MarkdownBlock(
-                    content = "Hi there!", modifier = Modifier.background(Color.Red)
+                    content = "Hi there!",
+                    modifier = Modifier.background(Color.Red)
                 )
                 MarkdownBlock(
                     content = """
@@ -122,7 +126,7 @@ private fun MarkdownPreview() {
 
                     ## HTML Escaping
                     This is a &gt;  test
-                """.trimIndent()
+                    """.trimIndent()
                 )
             }
         }
@@ -141,6 +145,7 @@ fun MarkdownBlock(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
     streaming: Boolean = false,
+    document: MarkdownDocument? = null,
     onClickCitation: (String) -> Unit = {}
 ) {
     val enableLatexRendering = LocalSettings.current.displaySetting.enableLatexRendering
@@ -206,12 +211,11 @@ fun MarkdownBlock(
     }
 
     MaterialMarkdown(
-        content = content,
+        document = document ?: rememberMarkdownDocument(content, streaming = streaming),
         modifier = modifier.padding(horizontal = 4.dp),
         style = style,
         theme = theme,
         components = components,
-        streaming = streaming,
     )
 }
 

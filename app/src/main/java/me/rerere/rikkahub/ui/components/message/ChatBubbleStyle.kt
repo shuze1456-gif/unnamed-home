@@ -32,13 +32,45 @@ internal data class ChatBubbleStyle(val palette: BubblePalette, val opacity: Flo
     }
 }
 
+internal data class ChatBubbleColors(val fill: Color, val text: Color, val outline: Color)
+
+private const val MINIMUM_TEXT_CONTRAST = 4.5f
+
+internal fun ChatBubbleStyle.colors(theme: ColorScheme, legacyOpacity: Float): ChatBubbleColors {
+    val tint = palette.color(theme)
+    val foreground = tint.copy(alpha = resolvedOpacity(legacyOpacity))
+    // Keep the tint adjustable, but limit how much a photo or animated background can bleed through.
+    // A single translucent fill avoids guessing the color of the current wallpaper pixel.
+    var fill = foreground.compositeOver(theme.background.copy(alpha = 0.82f))
+    val text = readableOnAnyBackdrop(theme.onBackground, fill) ?: run {
+        // Unusual/custom color schemes can land in the narrow range where neither black nor white
+        // works on both wallpaper extremes. Only then make the backing opaque.
+        fill = foreground.compositeOver(theme.background)
+        readableBubbleText(theme.onBackground, fill)
+    }
+    val outline = theme.onBackground.copy(alpha = 0.3f).compositeOver(tint)
+    return ChatBubbleColors(fill, text, outline)
+}
+
+private fun readableOnAnyBackdrop(preferred: Color, fill: Color): Color? {
+    val darkest = fill.compositeOver(Color.Black).luminance()
+    val lightest = fill.compositeOver(Color.White).luminance()
+    return listOf(preferred, Color.Black, Color.White).firstOrNull { candidate ->
+        val luma = candidate.luminance()
+        candidate.alpha == 1f && (luma <= darkest || luma >= lightest) &&
+            contrastRatio(luma, darkest) >= MINIMUM_TEXT_CONTRAST &&
+            contrastRatio(luma, lightest) >= MINIMUM_TEXT_CONTRAST
+    }
+}
+
 internal fun readableBubbleText(preferred: Color, background: Color): Color {
     val backgroundLuminance = background.luminance()
     val foregroundLuminance = preferred.compositeOver(background).luminance()
-    val contrast = (maxOf(backgroundLuminance, foregroundLuminance) + 0.05f) /
-        (minOf(backgroundLuminance, foregroundLuminance) + 0.05f)
-    if (contrast >= 4.5f) return preferred
-    val blackContrast = (backgroundLuminance + 0.05f) / 0.05f
-    val whiteContrast = 1.05f / (backgroundLuminance + 0.05f)
+    if (contrastRatio(backgroundLuminance, foregroundLuminance) >= MINIMUM_TEXT_CONTRAST) return preferred
+    val blackContrast = contrastRatio(backgroundLuminance, 0f)
+    val whiteContrast = contrastRatio(backgroundLuminance, 1f)
     return if (blackContrast >= whiteContrast) Color.Black else Color.White
 }
+
+private fun contrastRatio(a: Float, b: Float): Float =
+    (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
