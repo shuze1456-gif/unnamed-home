@@ -23,7 +23,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "me.rerere.rikkahub"
+        // 独立于官方 RikkaHub 安装，后续更新不会覆盖原应用。
+        applicationId = "com.shuze1456.unnamedhome"
         minSdk = 26
         targetSdk = 37
         versionCode = 201
