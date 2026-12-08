@@ -49,12 +49,36 @@ android {
         }
     }
 
+    // The opt-in Unnamed Home CI signer never falls back to a properties file.
+    val fixedSigning = listOf(
+        "UNNAMED_HOME_KEYSTORE_PATH",
+        "UNNAMED_HOME_KEYSTORE_PASSWORD",
+        "UNNAMED_HOME_KEY_ALIAS",
+        "UNNAMED_HOME_KEY_PASSWORD",
+    ).associateWith { providers.environmentVariable(it).orNull }
+    val useFixedSigning = fixedSigning.values.any { it != null }
+    if (useFixedSigning) {
+        val missing = fixedSigning.filterValues { it.isNullOrBlank() }.keys
+        require(missing.isEmpty()) { "Missing fixed signing environment variables: ${missing.joinToString()}" }
+    }
+
     signingConfigs {
+        if (useFixedSigning) {
+            create("unnamedHomeCi") {
+                val keystore = file(checkNotNull(fixedSigning.getValue("UNNAMED_HOME_KEYSTORE_PATH")))
+                require(keystore.isFile && keystore.canRead()) { "Fixed signing keystore is not a readable file" }
+                storeFile = keystore
+                storePassword = fixedSigning.getValue("UNNAMED_HOME_KEYSTORE_PASSWORD")
+                keyAlias = fixedSigning.getValue("UNNAMED_HOME_KEY_ALIAS")
+                keyPassword = fixedSigning.getValue("UNNAMED_HOME_KEY_PASSWORD")
+            }
+        }
+
         create("release") {
             val localProperties = Properties()
             val localPropertiesFile = rootProject.file("local.properties")
 
-            if (localPropertiesFile.exists()) {
+            if (!useFixedSigning && localPropertiesFile.exists()) {
                 localProperties.load(FileInputStream(localPropertiesFile))
 
                 val storeFilePath = localProperties.getProperty("storeFile")
@@ -76,7 +100,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName(if (useFixedSigning) "unnamedHomeCi" else "release")
             optimization {
                 enable = true
             }

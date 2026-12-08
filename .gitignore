@@ -11,3 +11,8 @@ local.properties
 .cursor
 .history
 .kotlin
+
+# Android signing material
+*.jks
+*.keystore
+signing.properties
