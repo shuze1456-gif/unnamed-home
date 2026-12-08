@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_bubble_user">Your bubbles</string>
+    <string name="chat_bubble_assistant">Assistant bubbles</string>
+    <string name="chat_bubble_color">Color</string>
+    <string name="chat_bubble_opacity">Opacity</string>
+    <string name="chat_bubble_radius">Corner radius</string>
+    <string name="chat_bubble_shared_opacity">Default bubble and tool card opacity</string>
+    <string name="chat_bubble_sakura">Sakura</string>
+    <string name="chat_bubble_lilac">Lilac</string>
+    <string name="chat_bubble_mint">Mint</string>
+    <string name="chat_bubble_theme">Theme</string>
+</resources>

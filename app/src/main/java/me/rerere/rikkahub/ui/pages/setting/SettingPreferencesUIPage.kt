@@ -40,9 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import me.rerere.ui.toast.ToastType
-import java.io.File
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,21 +51,28 @@ import me.rerere.rikkahub.data.datastore.ChatFontFamily
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FileUtils
+import me.rerere.rikkahub.ui.components.message.BubblePalette
+import me.rerere.rikkahub.ui.components.message.ChatBubbleStyle
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupValue
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.switchItem
+import me.rerere.rikkahub.ui.context.LocalChatBubbleStyles
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
 import me.rerere.rikkahub.utils.plus
+import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
+import java.io.File
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingPreferencesUIPage(vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val bubbleStyles = LocalChatBubbleStyles.current
     var displaySetting by remember(settings) { mutableStateOf(settings.displaySetting) }
     val context = LocalContext.current
     val toaster = LocalToaster.current
@@ -156,7 +160,7 @@ fun SettingPreferencesUIPage(vm: SettingVM = koinViewModel()) {
                         )
                     }
                     formItem(
-                        headlineContent = { Text(stringResource(R.string.setting_display_page_bubble_opacity_title)) },
+                        headlineContent = { Text(stringResource(R.string.chat_bubble_shared_opacity)) },
                         trailingContent = { CardGroupValue("${(displaySetting.bubbleOpacity * 100).roundToInt()}%") },
                     ) {
                         Slider(
@@ -169,6 +173,25 @@ fun SettingPreferencesUIPage(vm: SettingVM = koinViewModel()) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                }
+            }
+
+            if (bubbleStyles != null) {
+                item {
+                    ChatBubbleStyleControls(
+                        title = stringResource(R.string.chat_bubble_user),
+                        style = bubbleStyles.user,
+                        inheritedOpacity = displaySetting.bubbleOpacity,
+                        onChange = { bubbleStyles.update(isUser = true, style = it) },
+                    )
+                }
+                item {
+                    ChatBubbleStyleControls(
+                        title = stringResource(R.string.chat_bubble_assistant),
+                        style = bubbleStyles.assistant,
+                        inheritedOpacity = displaySetting.bubbleOpacity,
+                        onChange = { bubbleStyles.update(isUser = false, style = it) },
+                    )
                 }
             }
 
@@ -470,5 +493,60 @@ private fun deleteCustomChatFontInternal(context: Context, relativePath: String)
     val fontFile = runCatching { File(filesDir, relativePath).canonicalFile }.getOrNull() ?: return
     if (fontFile.path.startsWith("${filesDir.path}${File.separator}")) {
         fontFile.delete()
+    }
+}
+
+@Composable
+private fun ChatBubbleStyleControls(
+    title: String,
+    style: ChatBubbleStyle,
+    inheritedOpacity: Float,
+    onChange: (ChatBubbleStyle) -> Unit,
+) {
+    val radius = style.resolvedRadius()
+    val opacity = style.resolvedOpacity(inheritedOpacity)
+    // While dragging, update only the local preview; persist when the gesture finishes.
+    var previewOpacity by remember(style, inheritedOpacity) { mutableStateOf(opacity) }
+    var previewRadius by remember(style) { mutableStateOf(radius.toFloat()) }
+    CardGroup(title = { Text(title) }) {
+        formItem(headlineContent = { Text(stringResource(R.string.chat_bubble_color)) }) {
+            ConnectedChoiceButtons(
+                options = BubblePalette.entries,
+                selected = style.palette,
+                onSelect = { onChange(style.copy(palette = it)) },
+            ) { palette, _ ->
+                Text(
+                    text = stringResource(palette.label),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+        formItem(
+            headlineContent = { Text(stringResource(R.string.chat_bubble_opacity)) },
+            trailingContent = { CardGroupValue("${(previewOpacity * 100).roundToInt()}%") },
+        ) {
+            Slider(
+                value = previewOpacity,
+                onValueChange = { previewOpacity = it },
+                onValueChangeFinished = { onChange(style.copy(opacity = previewOpacity)) },
+                valueRange = 0.1f..1f,
+                steps = 8,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        formItem(
+            headlineContent = { Text(stringResource(R.string.chat_bubble_radius)) },
+            trailingContent = { CardGroupValue("${previewRadius.roundToInt()} dp") },
+        ) {
+            Slider(
+                value = previewRadius,
+                onValueChange = { previewRadius = it },
+                onValueChangeFinished = { onChange(style.copy(radius = previewRadius.roundToInt())) },
+                valueRange = 0f..32f,
+                steps = 15,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }

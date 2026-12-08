@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - master
+      - feature/chat-bubbles-v1
     paths:
       - '.github/workflows/home-debug.yml'
       - 'app/**'
@@ -93,10 +94,13 @@ jobs:
           }
           JSON
 
-      - name: Build debug APK
+      - name: Run GitHub debug unit tests
         run: |
           chmod +x gradlew
-          ./gradlew assembleGithubDebug --stacktrace
+          ./gradlew :app:testGithubDebugUnitTest --stacktrace
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleGithubDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_bubble_user">我的气泡</string>
+    <string name="chat_bubble_assistant">助手气泡</string>
+    <string name="chat_bubble_color">颜色</string>
+    <string name="chat_bubble_opacity">不透明度</string>
+    <string name="chat_bubble_radius">圆角</string>
+    <string name="chat_bubble_shared_opacity">气泡默认与工具卡片不透明度</string>
+    <string name="chat_bubble_sakura">樱花</string>
+    <string name="chat_bubble_lilac">丁香</string>
+    <string name="chat_bubble_mint">薄荷</string>
+    <string name="chat_bubble_theme">主题</string>
+</resources>

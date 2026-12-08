@@ -7,16 +7,19 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -26,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -54,6 +56,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -71,6 +74,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.isEmptyUIMessage
+import me.rerere.bettertext.markdown.rememberMarkdownDocument
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.MusicNote03
@@ -88,10 +92,11 @@ import me.rerere.rikkahub.ui.components.richtext.buildMarkdownPreviewHtml
 import me.rerere.rikkahub.ui.components.ui.ChainOfThought
 import me.rerere.rikkahub.ui.components.ui.Favicon
 import me.rerere.rikkahub.ui.components.ui.FaviconRow
+import me.rerere.rikkahub.ui.context.LocalChatBubbleStyles
 import me.rerere.rikkahub.ui.context.LocalNavController
-import me.rerere.rikkahub.ui.modifier.shimmer
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalWorkspaceId
+import me.rerere.rikkahub.ui.modifier.shimmer
 import me.rerere.rikkahub.ui.theme.LocalChatFontFamily
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
 import me.rerere.rikkahub.utils.JsonInstant
@@ -157,33 +162,16 @@ fun ChatMessage(
     val navController = LocalNavController.current
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
+    val identity = when (message.role) {
+        MessageRole.USER -> userMessageIdentity()
+        MessageRole.ASSISTANT -> assistantMessageIdentity(assistant, model, loading)
+        else -> null
+    }
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = if (message.role == MessageRole.USER) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        if (!message.parts.isEmptyUIMessage()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            ) {
-                ChatMessageAssistantAvatar(
-                    message = message,
-                    model = model,
-                    assistant = assistant,
-                    loading = loading,
-                    modifier = Modifier.weight(1f)
-                )
-                ChatMessageUserAvatar(
-                    message = message,
-                    avatar = settings.userAvatar,
-                    nickname = settings.userNickname,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
         CompositionLocalProvider(
             LocalTextStyle provides textStyle,
             LocalWorkspaceId provides assistant?.workspaceId?.toString(),
@@ -193,6 +181,7 @@ fun ChatMessage(
                 role = message.role,
                 parts = message.parts,
                 annotations = message.annotations,
+                identity = identity,
                 loading = loading,
                 model = model,
                 onToolApproval = onToolApproval,
@@ -247,7 +236,6 @@ fun ChatMessage(
         ProvideTextStyle(textStyle) {
             ChatMessageNerdLine(message = message)
         }
-
     }
     if (showActionsSheet) {
         ChatMessageActionsSheet(
@@ -304,6 +292,7 @@ private fun MessagePartsBlock(
     model: Model?,
     parts: List<UIMessagePart>,
     annotations: List<UIMessageAnnotation>,
+    identity: ChatMessageAvatar?,
     loading: Boolean,
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
@@ -414,78 +403,68 @@ private fun MessagePartsBlock(
                     is UIMessagePart.Text -> {
                         // 只有正在生成的最后一段文字可能停在没写完的语法上
                         val streamingText = loading && block.index == parts.lastIndex
-                        val textContent = @Composable {
-                            if (role == MessageRole.USER) {
-                                ChatMessageBubble(
-                                    role = role,
-                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = settings.displaySetting.bubbleOpacity),
-                                    onClick = { onUserMessageClick?.invoke() },
-                                    // 用户气泡不占满整行，和助手的回复错开
-                                    modifier = Modifier
-                                        .padding(start = 24.dp)
-                                        .animateContentSize(),
-                                ) {
-                                    MarkdownBlock(
-                                        content = part.text.replaceRegexes(
-                                            assistant = assistant,
-                                            scope = AssistantAffectScope.USER,
-                                            visual = true,
-                                        ),
-                                        onClickCitation = handleClickCitation
-                                    )
-                                }
-                            } else {
-                                if (settings.displaySetting.showAssistantBubble) {
-                                    val content = part.text.replaceRegexes(
-                                        assistant = assistant,
-                                        scope = AssistantAffectScope.ASSISTANT,
-                                        visual = true,
-                                    )
-                                    val splitByParagraph = settings.displaySetting.splitAssistantBubbleByParagraph
-                                    // 拆成多个气泡只影响显示，消息本身还是一条
-                                    val paragraphs = remember(content, splitByParagraph) {
-                                        if (splitByParagraph) {
-                                            splitMarkdownParagraphs(content).ifEmpty { listOf(content) }
-                                        } else {
-                                            listOf(content)
-                                        }
+                        val isUser = role == MessageRole.USER
+                        val scope = if (isUser) AssistantAffectScope.USER else AssistantAffectScope.ASSISTANT
+                        val content = part.text.replaceRegexes(assistant = assistant, scope = scope, visual = true)
+                        val document = rememberMarkdownDocument(content, streaming = streamingText)
+                        val assistantBubble = role == MessageRole.ASSISTANT && settings.displaySetting.showAssistantBubble
+                        val useBubble = (isUser || assistantBubble) && document.fitsChatBubble()
+                        // Keep BetterText selection and all rich components on the existing rendering path.
+                        SelectableContent {
+                            if (useBubble) {
+                                val split = !isUser && settings.displaySetting.splitAssistantBubbleByParagraph
+                                val documents = remember(document, split) {
+                                    if (split) {
+                                        document.blocks.map { document.copy(blocks = listOf(it)) }
+                                    } else {
+                                        listOf(document)
                                     }
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        paragraphs.fastForEachIndexed { index, paragraph ->
-                                            key(index) {
-                                                ChatMessageBubble(
-                                                    role = role,
-                                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = settings.displaySetting.bubbleOpacity),
-                                                    modifier = Modifier.animateContentSize(),
-                                                ) {
+                                }
+                                ChatMessageBubbleRow(isUser = isUser, identity = identity) {
+                                    documents.fastForEachIndexed { index, paragraph ->
+                                        key(index) {
+                                            ChatMessageBubble(
+                                                role = role,
+                                                legacyOpacity = settings.displaySetting.bubbleOpacity,
+                                                onClick = onUserMessageClick,
+                                                modifier = Modifier.animateContentSize(),
+                                            ) {
+                                                Column {
+                                                    if (index == 0 && identity?.showLabel == true) {
+                                                        Text(
+                                                            text = identity.name,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            modifier = Modifier
+                                                                .padding(start = 4.dp, bottom = 2.dp)
+                                                                .widthIn(max = 128.dp),
+                                                        )
+                                                    }
                                                     MarkdownBlock(
-                                                        content = paragraph,
-                                                        streaming = streamingText && index == paragraphs.lastIndex,
+                                                        content = content,
+                                                        document = paragraph,
                                                         onClickCitation = handleClickCitation,
                                                     )
                                                 }
                                             }
                                         }
                                     }
-                                } else {
-                                    MarkdownBlock(
-                                        content = part.text.replaceRegexes(
-                                            assistant = assistant,
-                                            scope = AssistantAffectScope.ASSISTANT,
-                                            visual = true,
-                                        ),
-                                        streaming = streamingText,
-                                        onClickCitation = handleClickCitation,
-                                        modifier = Modifier
-                                            .animateContentSize()
-                                    )
                                 }
+                            } else {
+                                MarkdownBlock(
+                                    content = content,
+                                    document = document,
+                                    onClickCitation = handleClickCitation,
+                                    modifier = Modifier.animateContentSize().then(
+                                        if (onUserMessageClick != null) {
+                                            Modifier.clickable(onClick = onUserMessageClick)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                                )
                             }
-                        }
-
-                        // Markdown 由 BetterText 渲染，要用它自己的选择容器；生成中也可以选择
-                        SelectableContent {
-                            textContent()
                         }
                     }
 
@@ -573,7 +552,35 @@ private fun MessagePartsBlock(
     }
 }
 
-private val BubbleCorner = 24.dp
+/** Only ordinary text takes this row; the rest of the message keeps the full available width. */
+@Composable
+private fun ChatMessageBubbleRow(
+    isUser: Boolean,
+    identity: ChatMessageAvatar?,
+    content: @Composable () -> Unit,
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val bubbleWidth = minOf(maxWidth * 0.78f, 520.dp)
+        val alignment = if (isUser) Alignment.End else Alignment.Start
+        val avatar = identity?.avatar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, alignment),
+            verticalAlignment = Alignment.Top,
+        ) {
+            if (!isUser) avatar?.invoke()
+            Column(
+                modifier = Modifier.widthIn(max = bubbleWidth),
+                horizontalAlignment = alignment,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                content()
+            }
+            if (isUser) avatar?.invoke()
+        }
+    }
+}
+
 private val BubbleTailCorner = 6.dp
 private val BubblePressedCorner = 12.dp
 
@@ -583,24 +590,35 @@ private val BubblePressedCorner = 12.dp
 @Composable
 private fun ChatMessageBubble(
     role: MessageRole,
-    color: Color,
+    legacyOpacity: Float,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressProgress by animatePressProgress(interactionSource)
-    val corner = lerp(BubbleCorner, BubblePressedCorner, pressProgress)
-    val shape = if (role == MessageRole.USER) {
-        RoundedCornerShape(topStart = corner, topEnd = BubbleTailCorner, bottomEnd = corner, bottomStart = corner)
+    val styles = LocalChatBubbleStyles.current
+    val style = if (role == MessageRole.USER) {
+        styles?.user ?: ChatBubbleStyle.userDefault
     } else {
-        RoundedCornerShape(topStart = BubbleTailCorner, topEnd = corner, bottomEnd = corner, bottomStart = corner)
+        styles?.assistant ?: ChatBubbleStyle.assistantDefault
     }
-    val contentColor = contentColorFor(color)
+    val radius = style.resolvedRadius().dp
+    val corner = lerp(radius, minOf(radius, BubblePressedCorner), pressProgress)
+    val tail = minOf(corner, BubbleTailCorner)
+    val shape = if (role == MessageRole.USER) {
+        RoundedCornerShape(topStart = corner, topEnd = tail, bottomEnd = corner, bottomStart = corner)
+    } else {
+        RoundedCornerShape(topStart = tail, topEnd = corner, bottomEnd = corner, bottomStart = corner)
+    }
+    val theme = MaterialTheme.colorScheme
+    val colors = style.colors(theme, legacyOpacity)
+    val contentColor = colors.text
     Box(
         modifier = modifier
             .clipDrawing(shape)
-            .background(color)
+            .background(colors.fill)
+            .border(1.dp, colors.outline, shape)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
@@ -611,7 +629,9 @@ private fun ChatMessageBubble(
             // MarkdownBlock 自带 4dp 的水平内边距
             .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            ProvideTextStyle(LocalTextStyle.current.copy(color = contentColor)) { content() }
+        }
     }
 }
 
