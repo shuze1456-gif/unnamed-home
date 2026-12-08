@@ -1,0 +1,14 @@
+<resources>
+    <string name="home_title">家园</string>
+    <string name="home_today">今天</string>
+    <string name="home_timer_title">番茄钟</string>
+    <string name="home_timer_start">开始</string>
+    <string name="home_timer_pause">暂停</string>
+    <string name="home_timer_resume">继续</string>
+    <string name="home_timer_reset">重置</string>
+    <string name="home_timer_finished">专注时间结束</string>
+    <string name="home_timer_foreground_note">离开页面后仍计时，但不会后台提醒。重启手机会重置正在运行的计时。</string>
+    <string name="home_timer_storage_error">无法读取或保存计时状态。</string>
+    <string name="home_timer_retry">重试</string>
+    <string name="home_timer_counter">%1$02d:%2$02d</string>
+</resources>
