@@ -1,0 +1,14 @@
+<resources>
+    <string name="home_title">Home</string>
+    <string name="home_today">Today</string>
+    <string name="home_timer_title">Pomodoro</string>
+    <string name="home_timer_start">Start</string>
+    <string name="home_timer_pause">Pause</string>
+    <string name="home_timer_resume">Resume</string>
+    <string name="home_timer_reset">Reset</string>
+    <string name="home_timer_finished">Focus session complete</string>
+    <string name="home_timer_foreground_note">The timer keeps counting when you leave this page, but there is no background alert. Restarting your phone resets a running timer.</string>
+    <string name="home_timer_storage_error">Could not read or save the timer.</string>
+    <string name="home_timer_retry">Retry</string>
+    <string name="home_timer_counter">%1$02d:%2$02d</string>
+</resources>

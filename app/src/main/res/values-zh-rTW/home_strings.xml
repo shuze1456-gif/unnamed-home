@@ -1,0 +1,14 @@
+<resources>
+    <string name="home_title">家園</string>
+    <string name="home_today">今天</string>
+    <string name="home_timer_title">番茄鐘</string>
+    <string name="home_timer_start">開始</string>
+    <string name="home_timer_pause">暫停</string>
+    <string name="home_timer_resume">繼續</string>
+    <string name="home_timer_reset">重設</string>
+    <string name="home_timer_finished">專注時間結束</string>
+    <string name="home_timer_foreground_note">離開頁面後仍會計時，但不會在背景提醒。重新啟動手機會重設正在執行的計時。</string>
+    <string name="home_timer_storage_error">無法讀取或儲存計時狀態。</string>
+    <string name="home_timer_retry">重試</string>
+    <string name="home_timer_counter">%1$02d:%2$02d</string>
+</resources>

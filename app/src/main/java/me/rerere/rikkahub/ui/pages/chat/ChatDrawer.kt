@@ -415,6 +415,13 @@ fun ChatDrawerContent(
                         onDismissRequest = { showMenuPopup = false }
                     ) {
                         DropdownMenuItem(
+                            text = { Text(stringResource(R.string.home_title)) },
+                            onClick = {
+                                showMenuPopup = false
+                                navController.navigate(Screen.Home)
+                            },
+                        )
+                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.chat_page_menu_image_generation)) },
                             leadingIcon = { Icon(HugeIcons.Image02, null) },
                             onClick = {
