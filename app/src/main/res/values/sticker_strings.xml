@@ -1,0 +1,21 @@
+<resources>
+    <string name="sticker_library_title">Sticker library</string>
+    <string name="sticker_picker_title">Choose a sticker</string>
+    <string name="sticker_ai_access">Allow AI to use my stickers</string>
+    <string name="sticker_ai_explanation">Off by default. When enabled, the model can see sticker IDs, names and tags, but not the actual images.</string>
+    <string name="sticker_import">Import image</string>
+    <string name="sticker_empty">No stickers yet. Import a local image to get started.</string>
+    <string name="sticker_error">Could not read, save or send the sticker.</string>
+    <string name="sticker_import_error">Could not import this image. Try a JPEG, PNG, WebP, or GIF up to 10 MB.</string>
+    <string name="sticker_edit">Edit name and tags</string>
+    <string name="sticker_delete">Delete sticker</string>
+    <string name="sticker_delete_confirm">Remove “%1$s” from the library? The original system file will not be deleted.</string>
+    <string name="sticker_cancel">Cancel</string>
+    <string name="sticker_select">Send</string>
+    <string name="sticker_manage">Manage stickers</string>
+    <string name="sticker_name">Name</string>
+    <string name="sticker_tags">Tags (comma-separated, up to 12)</string>
+    <string name="sticker_save">Save</string>
+    <string name="sticker_ai_access_disabled">AI sticker access is turned off.</string>
+    <string name="sticker_unavailable">Sticker not found or its image is unavailable.</string>
+</resources>

@@ -65,11 +65,13 @@ import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.provider.Model
+import me.rerere.ai.ui.LOCAL_STICKER_KEY
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.ai.ui.UIMessagePart
@@ -150,6 +152,16 @@ fun ChatMessage(
         )
         return
     }
+    val groupedParts = remember(message.parts, loading) {
+        message.parts.groupMessageParts(stickerCallInProgress = loading)
+    }
+    if (groupedParts.isEmpty() &&
+        message.parts.any { it is UIMessagePart.Tool && it.isLocalStickerTool } &&
+        message.annotations.isEmpty() && message.translation.isNullOrBlank() &&
+        node.messages.size == 1
+    ) {
+        return
+    }
     val settings = LocalSettings.current.displaySetting
     val chatFontFamily = LocalChatFontFamily.current ?: rememberChatFontFamily(settings)
     val textStyle = LocalTextStyle.current.copy(
@@ -180,6 +192,7 @@ fun ChatMessage(
                 assistant = assistant,
                 role = message.role,
                 parts = message.parts,
+                groupedParts = groupedParts,
                 annotations = message.annotations,
                 identity = identity,
                 loading = loading,
@@ -291,6 +304,7 @@ private fun MessagePartsBlock(
     role: MessageRole,
     model: Model?,
     parts: List<UIMessagePart>,
+    groupedParts: List<MessagePartBlock>,
     annotations: List<UIMessageAnnotation>,
     identity: ChatMessageAvatar?,
     loading: Boolean,
@@ -335,7 +349,6 @@ private fun MessagePartsBlock(
     }
 
     // Render parts in original order (group thinking/tool as chain-of-thought)
-    val groupedParts = remember(parts) { parts.groupMessageParts() }
     groupedParts.fastForEach { block ->
         when (block) {
             is MessagePartBlock.ThinkingBlock -> {
@@ -482,10 +495,22 @@ private fun MessagePartsBlock(
                         )
                     }
 
+                    is UIMessagePart.Tool -> {
+                        when (part.stickerToolDisplayState(inProgress = loading)) {
+                            StickerToolDisplayState.Hidden -> Unit
+                            StickerToolDisplayState.AccessDisabled -> StickerError(R.string.sticker_ai_access_disabled)
+                            StickerToolDisplayState.StickerUnavailable -> StickerError(R.string.sticker_unavailable)
+                            StickerToolDisplayState.Failed -> StickerError(R.string.sticker_error)
+                        }
+                    }
+
                     is UIMessagePart.Image -> {
+                        val isLocalSticker = part.metadata?.get(LOCAL_STICKER_KEY) == JsonPrimitive(true)
                         val isImageLoading =
                             part.url.isBlank() || part.url.matches(Regex("^data:image/[^;]*;base64,\\s*$"))
-                        if (isImageLoading) {
+                        if (isLocalSticker && part.url.isBlank()) {
+                            StickerError(R.string.sticker_unavailable)
+                        } else if (isImageLoading) {
                             Box(
                                 modifier = Modifier
                                     .size(72.dp)
@@ -499,7 +524,12 @@ private fun MessagePartsBlock(
                                 contentDescription = null,
                                 modifier = Modifier
                                     .clip(MaterialTheme.shapes.large)
-                                    .height(72.dp)
+                                    .height(72.dp),
+                                errorContent = if (isLocalSticker) {
+                                    { StickerError(R.string.sticker_unavailable) }
+                                } else {
+                                    null
+                                },
                             )
                         }
                     }
@@ -706,4 +736,13 @@ private fun ChatMessageCitations(annotations: List<UIMessageAnnotation>) {
             }
         }
     }
+}
+
+@Composable
+private fun StickerError(messageRes: Int) {
+    Text(
+        text = stringResource(messageRes),
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }

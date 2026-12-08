@@ -14,6 +14,7 @@ import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.finishReasoning
+import me.rerere.ai.ui.isLocalStickerImage
 import me.rerere.ai.util.json
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -89,7 +90,17 @@ internal class AgentLoop(
         appendPendingParts()
         val current = message
         val step = hooks.prepareStep(if (current == null) history else history + current)
-        val params = step.params.copy(tools = request.tools)
+        val params = step.params.copy(tools = request.tools.filterNot { it.name in step.excludeTools })
+        val modelMessages = step.messages.map { entry ->
+            val parts = entry.parts.filterNot(UIMessagePart::isLocalStickerImage)
+            if (parts == entry.parts) {
+                entry
+            } else {
+                entry.copy(
+                    parts = parts.ifEmpty { listOf(UIMessagePart.Text("[Local sticker displayed in chat]")) },
+                )
+            }
+        }
         // 只带着追加内容创建的消息还没有模型 id
         val base = current?.let { it.copy(modelId = it.modelId ?: params.model.id) } ?: UIMessage(
             role = MessageRole.ASSISTANT,
@@ -97,9 +108,9 @@ internal class AgentLoop(
             modelId = params.model.id,
         )
         val generated = if (request.stream) {
-            stream(step.messages, params, base)
+            stream(modelMessages, params, base)
         } else {
-            generate(step.messages, params, base)
+            generate(modelMessages, params, base)
         }
         update(hooks.finishStep(generated, newPartsFrom = base.parts.size).copy(finishedAt = now()))
     }
@@ -179,19 +190,27 @@ internal class AgentLoop(
             // 只给真正运行的工具计时；开始时先写一次，界面才能在执行中实时显示耗时
             val runs = tool.approvalState == ToolApprovalState.Auto || tool.approvalState == ToolApprovalState.Approved
             if (runs) updateTool(tool.toolCallId) { it.copy(startedAt = Clock.System.now(), finishedAt = null) }
-            val output = execute(tool)
-            updateTool(tool.toolCallId) {
+            val (localImages, output) = execute(tool).partition(UIMessagePart::isLocalStickerImage)
+            updateTool(tool.toolCallId, localImages) {
                 it.copy(output = output, finishedAt = if (runs) Clock.System.now() else it.finishedAt)
             }
         }
     }
 
-    private suspend fun updateTool(toolCallId: String, transform: (UIMessagePart.Tool) -> UIMessagePart.Tool) {
+    private suspend fun updateTool(
+        toolCallId: String,
+        localImages: List<UIMessagePart> = emptyList(),
+        transform: (UIMessagePart.Tool) -> UIMessagePart.Tool,
+    ) {
         val current = checkNotNull(message)
         update(
             current.copy(
-                parts = current.parts.map { part ->
-                    if (part is UIMessagePart.Tool && part.toolCallId == toolCallId) transform(part) else part
+                parts = current.parts.flatMap { part ->
+                    if (part is UIMessagePart.Tool && part.toolCallId == toolCallId) {
+                        localImages + transform(part)
+                    } else {
+                        listOf(part)
+                    }
                 }
             )
         )

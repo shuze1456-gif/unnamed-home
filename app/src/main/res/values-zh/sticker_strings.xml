@@ -1,0 +1,21 @@
+<resources>
+    <string name="sticker_library_title">表情包库</string>
+    <string name="sticker_picker_title">选择表情包</string>
+    <string name="sticker_ai_access">允许 AI 使用我的表情包</string>
+    <string name="sticker_ai_explanation">默认关闭。开启后，模型可以看到表情包的 ID、名称和标签，但不会收到原图。</string>
+    <string name="sticker_import">导入图片</string>
+    <string name="sticker_empty">还没有表情包。导入一张本地图片开始使用。</string>
+    <string name="sticker_error">无法读取、保存或发送表情包。</string>
+    <string name="sticker_import_error">无法导入图片。请尝试不超过 10 MB 的 JPEG、PNG、WebP 或 GIF。</string>
+    <string name="sticker_edit">编辑名称和标签</string>
+    <string name="sticker_delete">删除表情包</string>
+    <string name="sticker_delete_confirm">从表情包库移除「%1$s」？不会删除系统中的原始文件。</string>
+    <string name="sticker_cancel">取消</string>
+    <string name="sticker_select">发送</string>
+    <string name="sticker_manage">管理表情包</string>
+    <string name="sticker_name">名称</string>
+    <string name="sticker_tags">标签（用逗号分隔，最多 12 个）</string>
+    <string name="sticker_save">保存</string>
+    <string name="sticker_ai_access_disabled">AI 表情包权限已关闭。</string>
+    <string name="sticker_unavailable">表情包已删除、ID 无效或图片文件已丢失。</string>
+</resources>
