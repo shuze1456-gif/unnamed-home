@@ -7,8 +7,10 @@ import kotlinx.serialization.json.Json
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.ai.ChatRequestFactory
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
+import me.rerere.rikkahub.data.ai.tools.StickerMessageSender
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.event.AppEventBus
+import me.rerere.rikkahub.data.sticker.StickerRepository
 import me.rerere.rikkahub.phoneuse.PhoneUseManager
 import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.rikkahub.service.ChatFloatingTracker
@@ -28,6 +30,8 @@ import org.koin.dsl.module
 
 val appModule = module {
     single<Json> { JsonInstant }
+    single { StickerRepository(get()) }
+    single { StickerMessageSender(get(), get()) }
 
     single {
         AppEventBus()
@@ -117,6 +121,7 @@ val appModule = module {
             skillManager = get(),
             workspaceRepository = get(),
             backgroundShellManager = get(),
+            stickerSender = get(),
         )
     }
 
@@ -136,6 +141,7 @@ val appModule = module {
             memoryRepository = get(),
             templateTransformer = get(),
             workspaceRepository = get(),
+            stickerSender = get(),
         )
     }
 

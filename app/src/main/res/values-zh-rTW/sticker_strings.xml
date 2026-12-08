@@ -1,0 +1,19 @@
+<resources>
+    <string name="sticker_library_title">表情包庫</string>
+    <string name="sticker_picker_title">選擇表情包</string>
+    <string name="sticker_ai_access">允許 AI 使用我的表情包</string>
+    <string name="sticker_ai_explanation">預設關閉。開啟後，模型可以看到表情包的 ID、名稱和標籤，但不會收到原圖。</string>
+    <string name="sticker_import">匯入圖片</string>
+    <string name="sticker_empty">還沒有表情包。匯入一張本機圖片開始使用。</string>
+    <string name="sticker_error">無法讀取、儲存或傳送表情包。</string>
+    <string name="sticker_import_error">無法匯入圖片。請嘗試不超過 10 MB 的 JPEG、PNG、WebP 或 GIF。</string>
+    <string name="sticker_edit">編輯名稱和標籤</string>
+    <string name="sticker_delete">刪除表情包</string>
+    <string name="sticker_delete_confirm">從表情包庫移除「%1$s」？不會刪除系統中的原始檔案。</string>
+    <string name="sticker_cancel">取消</string>
+    <string name="sticker_select">傳送</string>
+    <string name="sticker_manage">管理表情包</string>
+    <string name="sticker_name">名稱</string>
+    <string name="sticker_tags">標籤（用逗號分隔，最多 12 個）</string>
+    <string name="sticker_save">儲存</string>
+</resources>

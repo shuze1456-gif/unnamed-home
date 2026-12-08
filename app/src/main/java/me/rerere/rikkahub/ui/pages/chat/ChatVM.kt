@@ -357,6 +357,10 @@ class ChatVM(
         chatService.sendMessage(_conversationId, content, answer)
     }
 
+    fun sendLocalSticker(image: UIMessagePart.Image) {
+        chatService.sendMessage(_conversationId, listOf(image), answer = false)
+    }
+
     fun handleMessageEdit(parts: List<UIMessagePart>, messageId: Uuid) {
         if (parts.isEmptyInputMessage()) return
         analytics.logEvent("ai_edit_message", null)

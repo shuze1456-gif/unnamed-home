@@ -25,6 +25,10 @@ import me.rerere.ai.ui.limitContext
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryPrompt
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
+import me.rerere.rikkahub.data.ai.tools.LIST_STICKERS
+import me.rerere.rikkahub.data.ai.tools.SEND_STICKER
+import me.rerere.rikkahub.data.ai.tools.StickerMessageSender
+import me.rerere.rikkahub.data.ai.tools.withoutPrivateStickers
 import me.rerere.rikkahub.data.ai.transformers.Base64ImageToLocalFileTransformer
 import me.rerere.rikkahub.data.ai.transformers.DocumentAsPromptTransformer
 import me.rerere.rikkahub.data.ai.transformers.InputMessageTransformer
@@ -83,6 +87,7 @@ class ChatRequestFactory(
     private val memoryRepository: MemoryRepository,
     templateTransformer: TemplateTransformer,
     workspaceRepository: WorkspaceRepository,
+    private val stickerSender: StickerMessageSender,
 ) {
     private val inputTransformers: List<InputMessageTransformer> = listOf(
         TimeReminderTransformer,
@@ -230,6 +235,10 @@ class ChatRequestFactory(
         processingStatus: MutableStateFlow<String?> = MutableStateFlow(null),
     ): StepRequest {
         val assistant = turn.assistant
+        val allowed = stickerSender.isAllowed()
+        val excludedTools = if (allowed) emptySet() else setOf(LIST_STICKERS, SEND_STICKER)
+        val availableTools = turn.tools.filterNot { it.name in excludedTools }
+        val safeMessages = messages.withoutPrivateStickers(aiAllowed = allowed)
         val requestMessages = buildList {
             val system = buildString {
                 val effectiveSystemPrompt =
@@ -248,15 +257,15 @@ class ChatRequestFactory(
                     append(buildMemoryPrompt(turn.memories))
                 }
                 // 工具prompt
-                turn.tools.forEach { tool ->
+                availableTools.forEach { tool ->
                     appendLine()
-                    append(tool.systemPrompt(turn.model, messages))
+                    append(tool.systemPrompt(turn.model, safeMessages))
                 }
             }
             if (system.isNotBlank()) {
                 add(UIMessage.system(prompt = system).copy(isSynthetic = true))
             }
-            addAll(messages.limitContext(assistant.contextMessageLimit).withContinuationHint())
+            addAll(safeMessages.limitContext(assistant.contextMessageLimit).withContinuationHint())
         }.transforms(
             transformers = inputTransformers,
             context = context,
@@ -271,7 +280,7 @@ class ChatRequestFactory(
             temperature = assistant.temperature,
             topP = assistant.topP,
             maxTokens = assistant.maxTokens,
-            tools = turn.tools,
+            tools = availableTools,
             reasoningLevel = assistant.reasoningLevel,
             customHeaders = buildList {
                 addAll(assistant.customHeaders)
@@ -283,7 +292,7 @@ class ChatRequestFactory(
             },
             sessionId = turn.conversationId.toString(),
         )
-        return StepRequest(requestMessages, params)
+        return StepRequest(requestMessages, params, excludeTools = excludedTools)
     }
 }
 
