@@ -16,4 +16,6 @@
     <string name="sticker_name">名称</string>
     <string name="sticker_tags">标签（用逗号分隔，最多 12 个）</string>
     <string name="sticker_save">保存</string>
+    <string name="sticker_ai_access_disabled">AI 表情包权限已关闭。</string>
+    <string name="sticker_unavailable">表情包已删除、ID 无效或图片文件已丢失。</string>
 </resources>

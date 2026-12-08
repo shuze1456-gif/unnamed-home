@@ -1,10 +1,13 @@
 package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.ui.util.fastForEachIndexed
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.ai.tools.LIST_STICKERS
+import me.rerere.rikkahub.data.ai.tools.SEND_STICKER
 import me.rerere.rikkahub.utils.JsonInstant
 
 internal const val CHART_DISPLAY_TOOL_NAME = "chart_display"
@@ -47,9 +50,15 @@ sealed interface MessagePartBlock {
  * 成功执行的 chart_display 原地替换为 ChartBlock (会切断所在的 ThinkingBlock);
  * 生成中或失败的调用仍作为普通 ToolStep 展示
  */
-fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
+fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> =
+    groupMessageParts(stickerCallInProgress = null)
+
+internal fun List<UIMessagePart>.groupMessageParts(
+    stickerCallInProgress: Boolean?,
+): List<MessagePartBlock> {
     val result = mutableListOf<MessagePartBlock>()
     var currentThinkingSteps = mutableListOf<ThinkingStep>()
+    val isStickerTurn = stickerCallInProgress != null && any { it is UIMessagePart.Tool && it.isLocalStickerTool }
 
     fun flushThinkingSteps() {
         if (currentThinkingSteps.isNotEmpty()) {
@@ -65,11 +74,21 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
             }
 
             is UIMessagePart.Tool -> {
-                if (part.isSuccessfulChartDisplay()) {
-                    flushThinkingSteps()
-                    result.add(MessagePartBlock.ChartBlock(part, index))
-                } else {
-                    currentThinkingSteps.add(ThinkingStep.ToolStep(part))
+                when {
+                    stickerCallInProgress != null && part.isLocalStickerTool && !part.isPending -> {
+                        val state = part.stickerToolDisplayState(stickerCallInProgress)
+                        if (state != StickerToolDisplayState.Hidden) {
+                            flushThinkingSteps()
+                            result.add(MessagePartBlock.ContentBlock(part, index))
+                        }
+                    }
+
+                    part.isSuccessfulChartDisplay() -> {
+                        flushThinkingSteps()
+                        result.add(MessagePartBlock.ChartBlock(part, index))
+                    }
+
+                    else -> currentThinkingSteps.add(ThinkingStep.ToolStep(part))
                 }
             }
 
@@ -82,7 +101,7 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
             }
 
             // 只承载 thoughtSignature 等元数据的空文本不显示，也不打断思考块
-            is UIMessagePart.Text if part.text.isEmpty() -> Unit
+            is UIMessagePart.Text if part.text.isEmpty() || (isStickerTurn && part.text.isBlank()) -> Unit
 
             else -> {
                 flushThinkingSteps()
@@ -99,4 +118,31 @@ private fun UIMessagePart.Tool.isSuccessfulChartDisplay(): Boolean {
     val outputText = output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
     val result = runCatching { JsonInstant.parseToJsonElement(outputText) }.getOrNull() as? JsonObject
     return (result?.get("success") as? JsonPrimitive)?.booleanOrNull == true
+}
+
+internal val UIMessagePart.Tool.isLocalStickerTool: Boolean
+    get() = toolName == LIST_STICKERS || toolName == SEND_STICKER
+
+internal enum class StickerToolDisplayState {
+    Hidden,
+    AccessDisabled,
+    StickerUnavailable,
+    Failed,
+}
+
+/** Chat presentation only. The original tool part and output are kept for history and the model. */
+internal fun UIMessagePart.Tool.stickerToolDisplayState(inProgress: Boolean): StickerToolDisplayState {
+    if (!isExecuted && inProgress) return StickerToolDisplayState.Hidden
+    val payload = (output.singleOrNull() as? UIMessagePart.Text)?.let {
+        runCatching { JsonInstant.parseToJsonElement(it.text) }.getOrNull()
+    }
+    if (toolName == LIST_STICKERS && payload is JsonArray) return StickerToolDisplayState.Hidden
+    if (toolName == SEND_STICKER && (payload as? JsonObject)?.get("sent") == JsonPrimitive(true)) {
+        return StickerToolDisplayState.Hidden
+    }
+    return when ((payload as? JsonObject)?.get("error")) {
+        JsonPrimitive("Sticker access is disabled.") -> StickerToolDisplayState.AccessDisabled
+        JsonPrimitive("Sticker not found.") -> StickerToolDisplayState.StickerUnavailable
+        else -> StickerToolDisplayState.Failed
+    }
 }

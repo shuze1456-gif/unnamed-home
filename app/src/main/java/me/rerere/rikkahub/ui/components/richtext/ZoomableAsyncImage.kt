@@ -30,7 +30,13 @@ fun ZoomableAsyncImage(
     alignment: Alignment = Alignment.Center,
     contentScale: ContentScale = ContentScale.Fit,
     alpha: Float = DefaultAlpha,
+    errorContent: (@Composable () -> Unit)? = null,
 ) {
+    var failed by remember(model) { mutableStateOf(false) }
+    if (failed && errorContent != null) {
+        errorContent()
+        return
+    }
     var showImageViewer by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val placeholder = if(LocalDarkMode.current) R.drawable.placeholder_dark else R.drawable.placeholder
@@ -61,6 +67,7 @@ fun ZoomableAsyncImage(
         },
         onError = {
             loading = false
+            if (errorContent != null) failed = true
         },
     )
     if (showImageViewer) {

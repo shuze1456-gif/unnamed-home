@@ -16,4 +16,6 @@
     <string name="sticker_name">名稱</string>
     <string name="sticker_tags">標籤（用逗號分隔，最多 12 個）</string>
     <string name="sticker_save">儲存</string>
+    <string name="sticker_ai_access_disabled">AI 貼圖權限已關閉。</string>
+    <string name="sticker_unavailable">貼圖已刪除、ID 無效或圖片檔案已遺失。</string>
 </resources>

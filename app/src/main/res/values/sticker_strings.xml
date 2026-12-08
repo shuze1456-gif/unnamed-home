@@ -16,4 +16,6 @@
     <string name="sticker_name">Name</string>
     <string name="sticker_tags">Tags (comma-separated, up to 12)</string>
     <string name="sticker_save">Save</string>
+    <string name="sticker_ai_access_disabled">AI sticker access is turned off.</string>
+    <string name="sticker_unavailable">Sticker not found or its image is unavailable.</string>
 </resources>
